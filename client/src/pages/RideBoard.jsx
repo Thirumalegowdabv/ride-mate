@@ -1,14 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
+  approveJoinRequest,
+  completeRide,
+  declineJoinRequest,
   deleteRide,
   getRides,
   joinRide,
   leaveRide,
 } from '../services/api';
 import RideCard from '../components/RideCard';
+import RequestList from '../components/RequestList';
 
 const rideStatuses = ['open', 'full', 'completed', 'cancelled'];
+
+const quickFilterOptions = [
+  { id: 'all', label: 'All Rides' },
+  { id: 'Auto', label: 'Auto' },
+  { id: 'Cab', label: 'Cab' },
+  { id: 'Female', label: 'Female Host' },
+];
 
 const getRideList = (response) => {
   const data = response.data?.data ?? response.data;
@@ -20,15 +31,24 @@ const getResponseRide = (response) => {
   return data?.ride;
 };
 
+const getId = (value) => {
+  if (value === null || value === undefined) return null;
+  const id = typeof value === 'object' ? value._id ?? value.id : value;
+  return id === null || id === undefined ? null : String(id);
+};
+
 function RideBoard({ refreshTrigger }) {
   const { user } = useAuth();
   const [rides, setRides] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [busyRideId, setBusyRideId] = useState(null);
+  const [busyRequestId, setBusyRequestId] = useState(null);
   const [pickupFilter, setPickupFilter] = useState('');
   const [destinationFilter, setDestinationFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('open');
+  const [quickFilter, setQuickFilter] = useState('all');
 
   const loadRides = useCallback(async () => {
     setLoading(true);
@@ -68,41 +88,93 @@ function RideBoard({ refreshTrigger }) {
       const pickup = String(ride.origin ?? ride.pickup ?? '').toLowerCase();
       const destination = String(ride.destination ?? '').toLowerCase();
 
+      const matchesQuickFilter =
+        quickFilter === 'all' ||
+        (quickFilter === 'Auto' && ride.vehicleType === 'Auto') ||
+        (quickFilter === 'Cab' && ride.vehicleType === 'Cab') ||
+        (quickFilter === 'Female' && ride.hostGender === 'Female');
+
       return (
         pickup.includes(pickupQuery) &&
         destination.includes(destinationQuery) &&
-        (statusFilter === 'all' || ride.status === statusFilter)
+        (statusFilter === 'all' || ride.status === statusFilter) &&
+        matchesQuickFilter
       );
     });
-  }, [rides, pickupFilter, destinationFilter, statusFilter]);
+  }, [rides, pickupFilter, destinationFilter, statusFilter, quickFilter]);
 
   const hasActiveFilters =
     pickupFilter.trim() !== '' ||
     destinationFilter.trim() !== '' ||
-    statusFilter !== 'all';
+    statusFilter !== 'open' ||
+    quickFilter !== 'all';
 
   const resetFilters = () => {
     setPickupFilter('');
     setDestinationFilter('');
-    setStatusFilter('all');
+    setStatusFilter('open');
+    setQuickFilter('all');
   };
 
-  const performRideAction = async (rideId, action, failureMessage) => {
+  const performRideAction = async (
+    rideId,
+    action,
+    failureMessage,
+    successMessage,
+    removeRide = false,
+  ) => {
     setBusyRideId(rideId);
     setError('');
+    setSuccess('');
 
     try {
       const response = await action(rideId);
 
-      if (action === deleteRide) {
+      if (removeRide) {
         setRides((currentRides) =>
           currentRides.filter(
             (ride) => String(ride._id) !== String(rideId),
           ),
         );
-        return;
+      } else {
+        const updatedRide = getResponseRide(response);
+        if (updatedRide) {
+          setRides((currentRides) =>
+            currentRides.map((ride) =>
+              String(ride._id) === String(rideId) ? updatedRide : ride,
+            ),
+          );
+        } else {
+          await loadRides();
+        }
       }
+      setSuccess(successMessage);
+      return true;
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          requestError.message ||
+          failureMessage,
+      );
+      return false;
+    } finally {
+      setBusyRideId(null);
+    }
+  };
 
+  const performRequestAction = async (
+    rideId,
+    requestId,
+    action,
+    failureMessage,
+    successMessage,
+  ) => {
+    setBusyRequestId(requestId);
+    setError('');
+    setSuccess('');
+
+    try {
+      const response = await action(rideId, requestId);
       const updatedRide = getResponseRide(response);
       if (updatedRide) {
         setRides((currentRides) =>
@@ -113,16 +185,27 @@ function RideBoard({ refreshTrigger }) {
       } else {
         await loadRides();
       }
+      setSuccess(successMessage);
+      return true;
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
           requestError.message ||
           failureMessage,
       );
+      return false;
     } finally {
-      setBusyRideId(null);
+      setBusyRequestId(null);
     }
   };
+
+  const handleJoin = (rideId, joinData) =>
+    performRideAction(
+      rideId,
+      (id) => joinRide(id, joinData),
+      'Failed to send join request.',
+      'Join request sent to the host.',
+    );
 
   return (
     <main className="dashboard">
@@ -179,10 +262,35 @@ function RideBoard({ refreshTrigger }) {
           )}
         </div>
 
+        <div
+          className="filters"
+          role="group"
+          aria-label="Quick vehicle and safety filters"
+        >
+          {quickFilterOptions.map((pill) => (
+            <button
+              key={pill.id}
+              aria-pressed={quickFilter === pill.id}
+              className={`button ${
+                quickFilter === pill.id ? 'button-primary' : 'button-secondary'
+              }`}
+              onClick={() => setQuickFilter(pill.id)}
+              type="button"
+            >
+              {pill.label}
+            </button>
+          ))}
+        </div>
+
         {error && (
           <div className="inline-error" role="alert">
             {error}
           </div>
+        )}
+        {success && (
+          <p className="ride-count" role="status" aria-live="polite">
+            {success}
+          </p>
         )}
 
         {loading ? (
@@ -191,23 +299,74 @@ function RideBoard({ refreshTrigger }) {
           </div>
         ) : filteredRides.length > 0 ? (
           <div className="ride-grid">
-            {filteredRides.map((ride) => (
-              <RideCard
-                busyRideId={busyRideId}
-                currentUser={user}
-                key={ride._id}
-                onDelete={(rideId) =>
-                  performRideAction(rideId, deleteRide, 'Failed to delete ride.')
-                }
-                onJoin={(rideId) =>
-                  performRideAction(rideId, joinRide, 'Failed to join ride.')
-                }
-                onLeave={(rideId) =>
-                  performRideAction(rideId, leaveRide, 'Failed to leave ride.')
-                }
-                ride={ride}
-              />
-            ))}
+            {filteredRides.map((ride) => {
+              const currentUserId = getId(user);
+              const isHost =
+                currentUserId !== null &&
+                getId(ride.creator) === currentUserId;
+              return (
+                <div
+                  className={isHost ? 'hosted-ride-item' : undefined}
+                  key={ride._id}
+                >
+                  <RideCard
+                    busyRideId={busyRideId}
+                    currentUser={user}
+                    onComplete={(rideId) =>
+                      performRideAction(
+                        rideId,
+                        completeRide,
+                        'Failed to complete ride.',
+                        'Ride marked as completed.',
+                      )
+                    }
+                    onDelete={(rideId) =>
+                      performRideAction(
+                        rideId,
+                        deleteRide,
+                        'Failed to delete ride.',
+                        'Ride deleted successfully.',
+                        true,
+                      )
+                    }
+                    onJoin={handleJoin}
+                    onLeave={(rideId) =>
+                      performRideAction(
+                        rideId,
+                        leaveRide,
+                        'Failed to leave ride.',
+                        'You left the ride successfully.',
+                      )
+                    }
+                    ride={ride}
+                  />
+                  {isHost && (
+                    <RequestList
+                      busyRequestId={busyRequestId}
+                      onApprove={(rideId, requestId) =>
+                        performRequestAction(
+                          rideId,
+                          requestId,
+                          approveJoinRequest,
+                          'Failed to approve join request.',
+                          'Join request approved.',
+                        )
+                      }
+                      onDecline={(rideId, requestId) =>
+                        performRequestAction(
+                          rideId,
+                          requestId,
+                          declineJoinRequest,
+                          'Failed to decline join request.',
+                          'Join request declined.',
+                        )
+                      }
+                      ride={ride}
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div className="empty-state">

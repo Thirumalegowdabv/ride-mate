@@ -31,4 +31,35 @@ const protect = async (req, res, next) => {
   return next();
 };
 
-module.exports = { protect };
+const optionalProtect = async (req, res, next) => {
+  const authorization = req.headers.authorization;
+  const tokenCookie = req.cookies?.token ||
+    req.headers.cookie
+      ?.split(';')
+      .map((cookie) => cookie.trim())
+      .find((cookie) => cookie.startsWith('token='))
+      ?.slice('token='.length);
+  const token =
+    authorization && authorization.startsWith('Bearer ')
+      ? authorization.split(' ')[1]
+      : tokenCookie;
+
+  if (!token) return next();
+
+  let decoded;
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return next();
+  }
+
+  try {
+    const user = await User.findById(decoded.id).select('-password');
+    if (user) req.user = user;
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+};
+
+module.exports = { protect, optionalProtect };

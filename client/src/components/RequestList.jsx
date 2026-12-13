@@ -1,81 +1,64 @@
 function RequestList({
   ride,
-  requests = ride?.requests || ride?.pendingRequests || [],
   onApprove,
   onDecline,
   busyRequestId,
 }) {
-  const pendingRequests = Array.isArray(requests) ? requests : [];
+  const pendingRequests = Array.isArray(ride?.requests)
+    ? ride.requests.filter((request) => request.status === 'pending')
+    : [];
   const passengers = Array.isArray(ride?.passengers) ? ride.passengers : [];
 
   if (pendingRequests.length === 0 && passengers.length === 0) return null;
 
   return (
-    <section className="rides-section" aria-label="Ride participants">
+    <section className="rides-section ride-participants" aria-label="Ride participants">
       {pendingRequests.length > 0 && (
         <>
           <div className="rides-heading">
-            <h2>Pending Requests</h2>
+            <h2>Pending Join Requests</h2>
             <span className="ride-count">{pendingRequests.length}</span>
           </div>
-          <ul
-            className="ride-grid"
-            style={{ listStyle: 'none', margin: 0, padding: 0 }}
-          >
+          <ul className="ride-grid request-card-list">
             {pendingRequests.map((request, index) => {
-              const requestRecord =
-                request && typeof request === 'object' ? request : {};
-              const requester =
-                requestRecord.requester ??
-                requestRecord.user ??
-                requestRecord.passenger ??
-                requestRecord.rider ??
-                requestRecord;
-              const requesterDetails =
-                requester && typeof requester === 'object'
-                  ? requester
-                  : requestRecord;
-              const requestId =
-                requestRecord._id ??
-                requestRecord.id ??
-                requestRecord.requestId;
-              const hasRequestId =
-                requestId !== null && requestId !== undefined;
+              const requester = request.user ?? {};
+              const requestId = request._id ?? request.id;
               const isBusy =
-                hasRequestId &&
+                requestId !== null &&
+                requestId !== undefined &&
                 busyRequestId !== null &&
                 busyRequestId !== undefined &&
                 String(busyRequestId) === String(requestId);
 
               return (
-                <li className="ride-card" key={requestId ?? index}>
-                  <div className="ride-card-top">
-                    <span className="status-pill">Pending</span>
-                    {(requesterDetails.phone || requestRecord.phone) && (
-                      <span className="ride-vehicle">
-                        {requesterDetails.phone || requestRecord.phone}
-                      </span>
-                    )}
+                <li className="ride-card request-card" key={requestId ?? index}>
+                  <div className="requester-heading">
+                    <strong>{requester.name || 'Rider'}</strong>
+                    <span className="gender-badge">{request.gender}</span>
                   </div>
-                  <p className="ride-host">
-                    {requesterDetails.name || requestRecord.name || 'Rider'}
+                  {requester.phone && (
+                    <p className="requester-phone">{requester.phone}</p>
+                  )}
+                  <p className="request-pickup">
+                    <span>Current Location / Pickup Point</span>
+                    {request.pickupLocation}
                   </p>
                   <div className="ride-card-footer">
                     <button
                       className="button button-primary"
-                      disabled={!hasRequestId || !onApprove || isBusy}
-                      onClick={() => onApprove?.(ride?._id, requestId)}
+                      disabled={!requestId || !onApprove || isBusy}
+                      onClick={() => onApprove?.(ride._id, requestId)}
                       type="button"
                     >
-                      Approve
+                      {isBusy ? 'Processing...' : 'Approve'}
                     </button>
                     <button
                       className="button button-secondary"
-                      disabled={!hasRequestId || !onDecline || isBusy}
-                      onClick={() => onDecline?.(ride?._id, requestId)}
+                      disabled={!requestId || !onDecline || isBusy}
+                      onClick={() => onDecline?.(ride._id, requestId)}
                       type="button"
                     >
-                      Decline
+                      {isBusy ? 'Processing...' : 'Decline'}
                     </button>
                   </div>
                 </li>
@@ -88,33 +71,26 @@ function RequestList({
       {passengers.length > 0 && (
         <>
           <div className="rides-heading">
-            <h2>Joined Riders</h2>
+            <h2>Approved / Joined Riders</h2>
             <span className="ride-count">{passengers.length}</span>
           </div>
-          <ul
-            className="ride-grid"
-            style={{ listStyle: 'none', margin: 0, padding: 0 }}
-          >
+          <ul className="ride-grid request-card-list">
             {passengers.map((passenger, index) => {
-              const passengerRecord =
-                passenger && typeof passenger === 'object' ? passenger : {};
-              const riderValue =
-                passengerRecord.user ?? passengerRecord.passenger;
               const rider =
-                riderValue && typeof riderValue === 'object'
-                  ? riderValue
-                  : passengerRecord;
+                passenger && typeof passenger === 'object'
+                  ? passenger
+                  : {};
               const riderId = rider._id ?? rider.id;
 
               return (
-                <li className="ride-card" key={riderId ?? index}>
-                  <div className="ride-card-top">
+                <li className="ride-card request-card" key={riderId ?? index}>
+                  <div className="requester-heading">
+                    <strong>{rider.name || 'Rider'}</strong>
                     <span className="status-pill">Joined</span>
-                    {rider.phone && (
-                      <span className="ride-vehicle">{rider.phone}</span>
-                    )}
                   </div>
-                  <p className="ride-host">{rider.name || 'Rider'}</p>
+                  {rider.phone && (
+                    <p className="requester-phone">{rider.phone}</p>
+                  )}
                 </li>
               );
             })}

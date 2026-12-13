@@ -626,6 +626,226 @@ textarea:focus {
   background: var(--green-soft);
 }
 
+.field-label {
+  color: #344a41;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.gender-field {
+  display: grid;
+  gap: 8px;
+}
+
+.gender-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gender-toggle-button {
+  min-height: 38px;
+  min-width: 88px;
+  padding: 0 15px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: #60736a;
+  background: #fff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition:
+    color 140ms ease,
+    background 140ms ease,
+    border-color 140ms ease;
+}
+
+.gender-toggle-button:hover,
+.gender-toggle-button.active {
+  border-color: #b9daca;
+  color: var(--green-dark);
+  background: var(--green-soft);
+}
+
+.gender-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 9px;
+  border: 1px solid #d5e9dd;
+  border-radius: 999px;
+  color: var(--green-dark);
+  background: var(--green-soft);
+  font-size: 0.7rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.ride-host-details,
+.requester-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ride-host-details {
+  flex-wrap: wrap;
+}
+
+.request-pending-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid #e8dfc2;
+  border-radius: 10px;
+  color: #80621c;
+  background: #fff8e6;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
+.join-request-form {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #f8fbf9;
+}
+
+.join-request-form label {
+  display: grid;
+  gap: 8px;
+  color: #344a41;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.join-request-actions,
+.ride-host-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.button-complete {
+  border-color: #b9daca;
+  color: var(--green-dark);
+  background: var(--green-soft);
+}
+
+.button-complete:hover:not(:disabled) {
+  border-color: #91c6aa;
+  background: #d9eee2;
+}
+
+.hosted-ride-item {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ride-participants {
+  padding-bottom: 0;
+}
+
+.request-card-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.request-card {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.requester-heading {
+  justify-content: space-between;
+}
+
+.requester-heading strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.requester-phone,
+.request-pickup {
+  margin: 0;
+  color: #71817a;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.request-pickup {
+  display: grid;
+  gap: 3px;
+}
+
+.request-pickup span {
+  color: #9aa8a1;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.request-approved-box {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid #b9daca;
+  border-radius: 12px;
+  color: var(--green-dark);
+  background: var(--green-soft);
+  font-size: 0.88rem;
+}
+
+.poster-contact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.poster-contact-row > span:not(.gender-badge) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.poster-contact-label {
+  color: #60736a;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.poster-contact-row a {
+  color: var(--green-dark);
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ride-completed-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid #cdd9e2;
+  border-radius: 10px;
+  color: #506575;
+  background: #edf2f6;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
 .inline-error {
   display: flex;
   align-items: center;
@@ -1069,6 +1289,20 @@ textarea:focus {
 
   .ride-details {
     column-gap: 13px;
+  }
+
+  .ride-card-footer {
+    flex-wrap: wrap;
+  }
+
+  .ride-host-actions,
+  .join-request-actions {
+    width: 100%;
+  }
+
+  .ride-host-actions .button,
+  .join-request-actions .button {
+    flex: 1 1 auto;
   }
 
   .navbar {

@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 const getId = (value) => {
   if (value === null || value === undefined) return null;
   const id = typeof value === 'object' ? value._id ?? value.id : value;
@@ -42,20 +44,45 @@ function RideCard({
   onJoin,
   onLeave,
   onDelete,
+  onComplete,
   busyRideId,
 }) {
+  const [isJoinFormOpen, setIsJoinFormOpen] = useState(false);
+  const [pickupLocation, setPickupLocation] = useState('');
+  const [gender, setGender] = useState('');
   const creatorId = getId(ride.creator);
   const currentUserId = getId(currentUser);
-  const isHost = creatorId !== null && creatorId === currentUserId;
+  const isCreator = creatorId !== null && creatorId === currentUserId;
   const passengerIds = (ride.passengers || []).map(getId);
-  const hasJoined =
+  const isJoined =
     currentUserId !== null && passengerIds.includes(currentUserId);
+  const hasPendingRequest =
+    currentUserId !== null &&
+    (ride.requests || []).some(
+      (request) =>
+        request.status === 'pending' && getId(request.user) === currentUserId,
+    );
   const availableSeats = Number(ride.availableSeats ?? ride.seatsAvailable);
   const hasAvailableSeats = Number.isFinite(availableSeats) && availableSeats > 0;
   const isBusy =
     busyRideId !== null &&
     busyRideId !== undefined &&
     String(busyRideId) === String(ride._id);
+
+  const handleJoinSubmit = async (event) => {
+    event.preventDefault();
+    if (!gender || !pickupLocation.trim() || !onJoin) return;
+
+    const result = await onJoin(ride._id, {
+      pickupLocation: pickupLocation.trim(),
+      gender,
+    });
+    if (result === false) return;
+
+    setPickupLocation('');
+    setGender('');
+    setIsJoinFormOpen(false);
+  };
 
   return (
     <article className="ride-card">
@@ -96,19 +123,45 @@ function RideCard({
       </div>
       {ride.notes && <p className="ride-notes">{ride.notes}</p>}
       <div className="ride-card-footer">
-        <span className="ride-host">
-          Hosted by {ride.creator?.name || 'Rider'}
+        <span className="ride-host-details">
+          <span className="ride-host">
+            Hosted by {ride.creator?.name || 'Rider'}
+          </span>
+          {ride.hostGender && (isCreator || isJoined) && (
+            <span className="gender-badge">{ride.hostGender}</span>
+          )}
         </span>
-        {isHost && onDelete ? (
-          <button
-            className="button button-danger"
-            disabled={isBusy}
-            onClick={() => onDelete(ride._id)}
-            type="button"
-          >
-            {isBusy ? 'Processing...' : 'Delete Ride'}
-          </button>
-        ) : !isHost && hasJoined && onLeave ? (
+        {isCreator ? (
+          <div className="ride-host-actions">
+            {ride.status === 'completed' ? (
+              <span className="ride-completed-badge">Ride Completed</span>
+            ) : onComplete && ['open', 'full'].includes(ride.status) ? (
+              <button
+                className="button button-complete"
+                disabled={isBusy}
+                onClick={() => onComplete(ride._id)}
+                type="button"
+              >
+                {isBusy ? 'Processing...' : 'Mark Ride Completed'}
+              </button>
+            ) : null}
+            {onDelete && (
+              <button
+                className="button button-danger"
+                disabled={isBusy}
+                onClick={() => onDelete(ride._id)}
+                type="button"
+              >
+                {isBusy ? 'Processing...' : 'Delete Ride'}
+              </button>
+            )}
+          </div>
+        ) : ride.status === 'completed' ? (
+          <span className="ride-completed-badge">Ride Completed</span>
+        ) : !isCreator &&
+          isJoined &&
+          ['open', 'full'].includes(ride.status) &&
+          onLeave ? (
           <button
             className="button button-secondary"
             disabled={isBusy}
@@ -117,21 +170,98 @@ function RideCard({
           >
             {isBusy ? 'Processing...' : 'Leave Ride'}
           </button>
-        ) : !isHost &&
-          !hasJoined &&
+        ) : !isCreator &&
+          !isJoined &&
+          currentUserId !== null &&
           ride.status === 'open' &&
           hasAvailableSeats &&
           onJoin ? (
-          <button
-            className="button button-primary"
-            disabled={isBusy}
-            onClick={() => onJoin(ride._id)}
-            type="button"
-          >
-            {isBusy ? 'Processing...' : 'Join Ride'}
-          </button>
+          hasPendingRequest ? (
+            <span aria-live="polite" className="request-pending-badge">
+              Request Pending
+            </span>
+          ) : (
+            <button
+              className="button button-primary"
+              disabled={isBusy}
+              onClick={() => setIsJoinFormOpen((isOpen) => !isOpen)}
+              type="button"
+            >
+              {isJoinFormOpen ? 'Close Request Form' : 'Request to Join'}
+            </button>
+          )
         ) : null}
       </div>
+      {isJoined && !isCreator && (
+        <div aria-live="polite" className="request-approved-box">
+          <strong>Request Approved</strong>
+          <div className="poster-contact-row">
+            {ride.hostGender && (
+              <span className="gender-badge">{ride.hostGender}</span>
+            )}
+            {ride.creator?.phone && (
+              <span>
+                <span className="poster-contact-label">Contact Number</span>
+                <a href={`tel:${ride.creator.phone}`}>{ride.creator.phone}</a>
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+      {isJoinFormOpen && (
+        <form className="join-request-form" onSubmit={handleJoinSubmit}>
+          <label>
+            Current Location / Pickup Point
+            <input
+              autoComplete="street-address"
+              disabled={isBusy}
+              maxLength={120}
+              onChange={(event) => setPickupLocation(event.target.value)}
+              placeholder="Where should the host pick you up?"
+              required
+              value={pickupLocation}
+            />
+          </label>
+          <div className="gender-field">
+            <span className="field-label">Gender</span>
+            <div aria-label="Your gender" className="gender-toggle" role="group">
+              {['Male', 'Female'].map((option) => (
+                <button
+                  aria-pressed={gender === option}
+                  className={`gender-toggle-button${gender === option ? ' active' : ''}`}
+                  disabled={isBusy}
+                  key={option}
+                  onClick={() => setGender(option)}
+                  type="button"
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="join-request-actions">
+            <button
+              className="button button-primary"
+              disabled={isBusy || !gender}
+              type="submit"
+            >
+              {isBusy ? 'Sending...' : 'Send Request'}
+            </button>
+            <button
+              className="button button-secondary"
+              disabled={isBusy}
+              onClick={() => {
+                setIsJoinFormOpen(false);
+                setPickupLocation('');
+                setGender('');
+              }}
+              type="button"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
     </article>
   );
 }

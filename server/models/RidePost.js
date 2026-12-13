@@ -26,6 +26,12 @@ const ridePostSchema = new mongoose.Schema(
       enum: ['Auto', 'Cab', 'Bike'],
       default: 'Auto',
     },
+    hostGender: {
+      type: String,
+      enum: ['Male', 'Female'],
+      required: true,
+      default: 'Male',
+    },
     totalSeats: {
       type: Number,
       required: true,
@@ -53,6 +59,37 @@ const ridePostSchema = new mongoose.Schema(
         {
           type: mongoose.Schema.Types.ObjectId,
           ref: 'User',
+        },
+      ],
+      default: [],
+    },
+    requests: {
+      type: [
+        {
+          user: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User',
+            required: true,
+          },
+          pickupLocation: {
+            type: String,
+            required: true,
+            trim: true,
+          },
+          gender: {
+            type: String,
+            enum: ['Male', 'Female'],
+            required: true,
+          },
+          status: {
+            type: String,
+            enum: ['pending', 'approved', 'declined'],
+            default: 'pending',
+          },
+          createdAt: {
+            type: Date,
+            default: Date.now,
+          },
         },
       ],
       default: [],

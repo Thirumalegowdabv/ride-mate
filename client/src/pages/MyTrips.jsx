@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { deleteRide, getRides, leaveRide } from '../services/api';
+import {
+  approveJoinRequest,
+  completeRide,
+  declineJoinRequest,
+  deleteRide,
+  getRides,
+  leaveRide,
+} from '../services/api';
 import RideCard from '../components/RideCard';
-
-const rideStatuses = ['open', 'full', 'completed', 'cancelled'];
+import RequestList from '../components/RequestList';
 
 const getId = (value) => {
   if (value === null || value === undefined) return null;
@@ -28,6 +34,7 @@ function MyTrips({ refreshTrigger }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [busyRideId, setBusyRideId] = useState(null);
+  const [busyRequestId, setBusyRequestId] = useState(null);
   const [activeTab, setActiveTab] = useState('hosted');
   const userId = getId(user);
 
@@ -36,10 +43,8 @@ function MyTrips({ refreshTrigger }) {
     setError('');
 
     try {
-      const responses = await Promise.all(
-        rideStatuses.map((status) => getRides({ status })),
-      );
-      const fetchedRides = responses.flatMap(getRideList);
+      const response = await getRides({ status: 'all' });
+      const fetchedRides = getRideList(response);
       fetchedRides.sort(
         (left, right) =>
           new Date(left.departureTime) - new Date(right.departureTime),
@@ -78,47 +83,86 @@ function MyTrips({ refreshTrigger }) {
     return { hostedRides: hosted, joinedRides: joined };
   }, [rides, userId]);
 
-  const performRideAction = async (rideId, actionType) => {
+  const performRideAction = async (
+    rideId,
+    action,
+    successMessage,
+    failureMessage,
+    removeRide = false,
+  ) => {
     setBusyRideId(rideId);
     setError('');
     setSuccess('');
 
     try {
-      const response =
-        actionType === 'delete'
-          ? await deleteRide(rideId)
-          : await leaveRide(rideId);
+      const response = await action(rideId);
 
-      if (actionType === 'delete') {
+      if (removeRide) {
         setRides((currentRides) =>
           currentRides.filter(
             (ride) => String(ride._id) !== String(rideId),
           ),
         );
-        setSuccess('Ride deleted successfully.');
       } else {
         const updatedRide = getUpdatedRide(response);
-        setRides((currentRides) =>
-          updatedRide
-            ? currentRides.map((ride) =>
-                String(ride._id) === String(rideId) ? updatedRide : ride,
-              )
-            : currentRides.filter(
-                (ride) => String(ride._id) !== String(rideId),
-              ),
-        );
-        setSuccess('You left the ride successfully.');
+        if (updatedRide) {
+          setRides((currentRides) =>
+            currentRides.map((ride) =>
+              String(ride._id) === String(rideId) ? updatedRide : ride,
+            ),
+          );
+        } else {
+          await loadRides();
+        }
       }
+      setSuccess(successMessage);
+      return true;
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
           requestError.message ||
-          (actionType === 'delete'
-            ? 'Failed to delete ride.'
-            : 'Failed to leave ride.'),
+          failureMessage,
       );
+      return false;
     } finally {
       setBusyRideId(null);
+    }
+  };
+
+  const performRequestAction = async (
+    rideId,
+    requestId,
+    action,
+    successMessage,
+    failureMessage,
+  ) => {
+    setBusyRequestId(requestId);
+    setError('');
+    setSuccess('');
+
+    try {
+      const response = await action(rideId, requestId);
+      const updatedRide = getUpdatedRide(response);
+      if (updatedRide) {
+        setRides((currentRides) =>
+          currentRides.map((ride) =>
+            String(ride._id) === String(rideId) ? updatedRide : ride,
+          ),
+        );
+      } else {
+        await loadRides();
+      }
+      setSuccess(successMessage);
+      return true;
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          requestError.message ||
+          failureMessage,
+      );
+      return false;
+    } finally {
+      setBusyRequestId(null);
     }
   };
 
@@ -185,22 +229,74 @@ function MyTrips({ refreshTrigger }) {
           ) : activeRides.length > 0 ? (
             <div className="ride-grid">
               {activeRides.map((ride) => (
-                <RideCard
-                  busyRideId={busyRideId}
-                  currentUser={user}
+                <div
+                  className="hosted-ride-item"
                   key={ride._id}
-                  onDelete={
-                    activeTab === 'hosted'
-                      ? (rideId) => performRideAction(rideId, 'delete')
-                      : undefined
-                  }
-                  onLeave={
-                    activeTab === 'joined'
-                      ? (rideId) => performRideAction(rideId, 'leave')
-                      : undefined
-                  }
-                  ride={ride}
-                />
+                >
+                  <RideCard
+                    busyRideId={busyRideId}
+                    currentUser={user}
+                    onComplete={
+                      activeTab === 'hosted'
+                        ? (rideId) =>
+                            performRideAction(
+                              rideId,
+                              completeRide,
+                              'Ride marked as completed.',
+                              'Failed to complete ride.',
+                            )
+                        : undefined
+                    }
+                    onDelete={
+                      activeTab === 'hosted'
+                        ? (rideId) =>
+                            performRideAction(
+                              rideId,
+                              deleteRide,
+                              'Ride deleted successfully.',
+                              'Failed to delete ride.',
+                              true,
+                            )
+                        : undefined
+                    }
+                    onLeave={
+                      activeTab === 'joined'
+                        ? (rideId) =>
+                            performRideAction(
+                              rideId,
+                              leaveRide,
+                              'You left the ride successfully.',
+                              'Failed to leave ride.',
+                            )
+                        : undefined
+                    }
+                    ride={ride}
+                  />
+                  {activeTab === 'hosted' && (
+                    <RequestList
+                      busyRequestId={busyRequestId}
+                      onApprove={(rideId, requestId) =>
+                        performRequestAction(
+                          rideId,
+                          requestId,
+                          approveJoinRequest,
+                          'Join request approved.',
+                          'Failed to approve join request.',
+                        )
+                      }
+                      onDecline={(rideId, requestId) =>
+                        performRequestAction(
+                          rideId,
+                          requestId,
+                          declineJoinRequest,
+                          'Join request declined.',
+                          'Failed to decline join request.',
+                        )
+                      }
+                      ride={ride}
+                    />
+                  )}
+                </div>
               ))}
             </div>
           ) : (

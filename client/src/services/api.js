@@ -22,7 +22,12 @@ export const getMe = () => api.get('/auth/me');
 export const getRides = (params) => api.get('/rides', { params });
 export const createRide = (rideData) => api.post('/rides', rideData);
 export const deleteRide = (id) => api.delete(`/rides/${id}`);
-export const joinRide = (id) => api.post(`/rides/${id}/join`);
+export const joinRide = (id, payload) => api.post(`/rides/${id}/join`, payload);
 export const leaveRide = (id) => api.post(`/rides/${id}/leave`);
+export const approveJoinRequest = (rideId, requestId) =>
+  api.post(`/rides/${rideId}/requests/${requestId}/approve`);
+export const declineJoinRequest = (rideId, requestId) =>
+  api.post(`/rides/${rideId}/requests/${requestId}/decline`);
+export const completeRide = (rideId) => api.post(`/rides/${rideId}/complete`);
 
 export default api;

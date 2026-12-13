@@ -12,6 +12,8 @@ const initialForm = {
 
 function CreateRideModal({ isOpen, onClose, onRideCreated }) {
   const [form, setForm] = useState(initialForm);
+  const [vehicleType, setVehicleType] = useState('Auto');
+  const [hostGender, setHostGender] = useState('Male');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -53,7 +55,8 @@ function CreateRideModal({ isOpen, onClose, onRideCreated }) {
         origin: form.origin.trim(),
         destination: form.destination.trim(),
         departureTime: new Date(form.departureTime).toISOString(),
-        vehicleType: 'Auto',
+        vehicleType,
+        hostGender,
         totalSeats,
         farePerSeat,
         notes: form.notes.trim(),
@@ -67,6 +70,8 @@ function CreateRideModal({ isOpen, onClose, onRideCreated }) {
 
     const data = response.data?.data ?? response.data;
     setForm(initialForm);
+    setVehicleType('Auto');
+    setHostGender('Male');
     onRideCreated?.(data?.ride);
     onClose();
   };
@@ -103,7 +108,7 @@ function CreateRideModal({ isOpen, onClose, onRideCreated }) {
         <div className="section-heading">
           <div>
             <p className="eyebrow">Share a seat</p>
-            <h2 id="create-ride-title">Post an Auto ride</h2>
+            <h2 id="create-ride-title">Post a {vehicleType} ride</h2>
           </div>
           <button
             aria-label="Close ride form"
@@ -115,6 +120,41 @@ function CreateRideModal({ isOpen, onClose, onRideCreated }) {
           </button>
         </div>
         <form className="ride-form" onSubmit={handleSubmit}>
+          <div
+            aria-label="Vehicle type"
+            className="status-filters field-full"
+            role="group"
+          >
+            {['Auto', 'Cab'].map((type) => (
+              <button
+                aria-pressed={vehicleType === type}
+                className={`status-filter${vehicleType === type ? ' active' : ''}`}
+                disabled={submitting}
+                key={type}
+                onClick={() => setVehicleType(type)}
+                type="button"
+              >
+                {type}
+              </button>
+            ))}
+          </div>
+          <div className="gender-field field-full">
+            <span className="field-label">Your Gender</span>
+            <div aria-label="Your gender" className="gender-toggle" role="group">
+              {['Male', 'Female'].map((gender) => (
+                <button
+                  aria-pressed={hostGender === gender}
+                  className={`gender-toggle-button${hostGender === gender ? ' active' : ''}`}
+                  disabled={submitting}
+                  key={gender}
+                  onClick={() => setHostGender(gender)}
+                  type="button"
+                >
+                  {gender}
+                </button>
+              ))}
+            </div>
+          </div>
           <label>
             Pickup Hub
             <input
@@ -166,7 +206,7 @@ function CreateRideModal({ isOpen, onClose, onRideCreated }) {
             />
           </label>
           <label>
-            Total Auto Fare (₹)
+            Total {vehicleType} Fare (₹)
             <input
               disabled={submitting}
               min="1"
